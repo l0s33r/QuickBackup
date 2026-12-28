@@ -172,17 +172,34 @@ class Repository:
         tmp = Path(tmp_name)
         try:
             with os.fdopen(fd, "wb") as target, source.open("rb") as handle:
-                if _fingerprint(before) != _fingerprint(os.fstat(handle.fileno())):
+                opened = os.fstat(handle.fileno())
+                # Windows stat by path and by handle may report different file
+                # identities/timestamp representations for an unchanged file.
+                # Compare like-for-like samples, checking identity across the
+                # path and handle APIs on POSIX.
+                if (
+                    not stat.S_ISREG(opened.st_mode)
+                    or before.st_size != opened.st_size
+                    or (os.name == "posix" and _fingerprint(before) != _fingerprint(opened))
+                ):
                     raise BackupError(f"Source changed during backup: {source}")
                 sha, length = _stream(handle, target)
                 if (
-                    _fingerprint(before) != _fingerprint(os.fstat(handle.fileno()))
-                    or _fingerprint(before) != _fingerprint(source.lstat())
-                    or length != before.st_size
+                    _fingerprint(opened) != _fingerprint(os.fstat(handle.fileno()))
+                    or length != opened.st_size
                 ):
                     raise BackupError(f"Source changed during backup: {source}")
                 target.flush()
                 os.fsync(target.fileno())
+            # Compare fresh path metadata after closing the source handle so
+            # Windows can report any remaining timestamp updates.
+            after = source.lstat()
+            if (
+                _fingerprint(before) != _fingerprint(after)
+                or not stat.S_ISREG(after.st_mode)
+                or _reparse(after)
+            ):
+                raise BackupError(f"Source changed during backup: {source}")
             obj = self._object(sha)
             if _exists(obj):
                 self._verify_object(sha, length)
