@@ -11,7 +11,7 @@
 
 # QuickBackup
 
-**A local, content-addressed backup repository — not an archive wrapper.**
+**A local, deduplicated file backup CLI with content-addressed storage and immutable snapshots — not an archive wrapper.**
 
 Capture immutable snapshots of files and directories, store identical file
 contents only once, validate each object by SHA-256, and restore any historical
