@@ -1,69 +1,69 @@
 # QuickBackup
 
-[![CI](https://github.com/devilnevecry/QuickBackup/actions/workflows/ci.yml/badge.svg)](https://github.com/devilnevecry/QuickBackup/actions/workflows/ci.yml)
+[![CI](https://github.com/l0s33r/QuickBackup/actions/workflows/ci.yml/badge.svg)](https://github.com/l0s33r/QuickBackup/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![Version](https://img.shields.io/github/v/tag/devilnevecry/QuickBackup?label=version&sort=semver)
+![Version](https://img.shields.io/github/v/tag/l0s33r/QuickBackup?label=version&sort=semver)
 ![License](https://img.shields.io/badge/license-GPL--3.0-green)
 
-Простая и предсказуемая утилита резервного копирования файлов и каталогов в
-ZIP или TAR. Без зависимостей, без магии: одна команда — один архив, плюс
-манифест с контрольной суммой.
+A simple, predictable utility for backing up files and directories into
+ZIP or TAR archives. No dependencies or surprises: one command creates one
+archive and a checksum manifest.
 
 ```
 quickbackup ~/Documents ~/Projects/api -d /mnt/backups --exclude '*.tmp' --keep 14
 ```
 
-## Возможности
+## Features
 
-- **Корректный рекурсивный бэкап** каталогов — включая пустые папки;
-- ZIP, TAR, `tar.gz`, `tar.xz` (сжатие на выбор);
-- **атомарная запись**: архив сначала пишется во временный файл и только потом
-  переименовывается — прерванный запуск не оставляет «полуживой» архив;
-- **манифест** `<архив>.manifest.json`: размер, SHA-256, количество файлов,
-  исходный объём, список пропущенных объектов;
-- `--verify` — перечитать архив и сверить с манифестом;
-- `--exclude` — исключения по glob (можно несколько);
-- `--keep N` — хранить только N последних архивов;
-- `--dry-run` — показать план без записи на диск;
-- `--json` — машиночитаемый вывод для cron и мониторинга;
-- интерактивный режим — если запустить без аргументов;
-- понятные коды возврата и аккуратная обработка `Ctrl+C`.
+- **Correct recursive backups** of directories, including empty folders;
+- ZIP, TAR, `tar.gz`, `tar.xz` (choose your compression);
+- **atomic writes**: archives are written to a temporary file and renamed only
+  when complete, so interruptions do not leave half-written archives;
+- a manifest, `<archive>.manifest.json`, containing the size, SHA-256 checksum,
+  file count, source size, and list of skipped objects;
+- `--verify` — reread the archive and compare against the manifest;
+- `--exclude` — glob exclusions (repeatable);
+- `--keep N` — keep only the N latest archives;
+- `--dry-run` — preview the plan without writing anything;
+- `--json` — machine-readable output for cron and monitoring;
+- interactive mode when started without arguments;
+- clear exit codes and graceful handling of `Ctrl+C`.
 
-## Установка
+## Installation
 
-Нужен Python 3.10+.
+Python 3.10+ is required.
 
 ```bash
-git clone https://github.com/devilnevecry/QuickBackup.git
+git clone https://github.com/l0s33r/QuickBackup.git
 cd QuickBackup
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e .
 ```
 
-Или без установки:
+Or run without installing:
 
 ```bash
 python main.py --help
-python -m quickbackup --help     # из корня репозитория
+python -m quickbackup --help     # from the repository root
 ```
 
-## Использование
+## Usage
 
-### Один каталог
+### One directory
 
 ```bash
 quickbackup ~/Documents -d ~/Backups
 ```
 
-Результат:
+Result:
 
 ```
 Backups/2026-10-23/12-05-31.zip
 Backups/2026-10-23/12-05-31.zip.manifest.json
 ```
 
-### Несколько источников, исключения и ротация
+### Multiple sources, exclusions and retention
 
 ```bash
 quickbackup ~/work/site ~/work/api \
@@ -75,16 +75,16 @@ quickbackup ~/work/site ~/work/api \
   --verify
 ```
 
-Каждый источник попадает в архив под своим именем: `site/...`, `api/...`.
+Each source appears in the archive under its own name: `site/...`, `api/...`.
 
-### Автоматизация (cron)
+### Automation (cron)
 
 ```cron
 0 3 * * * /usr/local/bin/quickbackup /srv/app -d /mnt/backups --format tar.gz \
   --exclude '*.log' --keep 30 --verify --json >> /var/log/quickbackup.jsonl 2>&1
 ```
 
-Пример JSON:
+Example JSON:
 
 ```json
 {"status":"ok","archive":"/mnt/backups/2026-10-23/03-00-01.tar.gz","format":"tar.gz",
@@ -92,104 +92,107 @@ quickbackup ~/work/site ~/work/api \
  "duration_seconds":2.413,"skipped":3,"pruned":["…"],"saved_percent":75.0}
 ```
 
-### Интерактивный режим
+### Interactive mode
 
 ```bash
 quickbackup
 ```
 
-Навигация по каталогам, выбор файлов и папок, удаление из списка, выбор формата
-и комментария — тот же сценарий, что был в версии 1.x, но без рекурсии и с
-корректным архивом каталогов.
+Browse directories, select files and folders, remove items from the selection,
+and choose a format and comment. The workflow remains the same as in 1.x,
+but without recursive menus and with correct directory archives.
 
-## Опции
+## Options
 
-| Опция | Описание |
+| Option | Description |
 | --- | --- |
-| `SOURCES...` | файлы и каталоги для архива |
-| `-d, --dest DIR` | куда складывать архивы (по умолчанию `~/Backups`) |
-| `-f, --format FMT` | `zip` (по умолчанию), `tar`, `tar.gz`, `tgz`, `tar.xz`, `txz` |
-| `-n, --name NAME` | имя архива без расширения |
-| `-c, --comment TEXT` | комментарий, добавляется к имени |
-| `-x, --exclude GLOB` | исключить пути (можно повторять) |
-| `--follow-symlinks` | следовать по симлинкам, с защитой от циклов |
-| `--dry-run` | показать, что будет заархивировано |
-| `--verify` | проверить архив после создания |
-| `--keep N` | оставить N самых новых архивов в `--dest` |
-| `--json` | вывести результат в JSON |
-| `-q, --quiet` | не писать лог в stderr |
-| `--log FILE` | писать лог в файл (ротация 1 МБ × 3) |
-| `--version` | версия |
+| `SOURCES...` | Files and directories to archive |
+| `-d, --dest DIR` | Archive destination (default `~/Backups`) |
+| `-f, --format FMT` | `zip` (default), `tar`, `tar.gz`, `tgz`, `tar.xz`, `txz` |
+| `-n, --name NAME` | Archive name without extension |
+| `-c, --comment TEXT` | Comment appended to the name |
+| `-x, --exclude GLOB` | Exclude paths (repeatable) |
+| `--follow-symlinks` | Follow symbolic links, with loop protection |
+| `--dry-run` | Show what would be archived |
+| `--verify` | Verify the archive after creation |
+| `--keep N` | Keep the N newest archives in `--dest` |
+| `--json` | Output the result as JSON |
+| `-q, --quiet` | Suppress stderr logging |
+| `--log FILE` | Log to a file (1 MB × 3 rotation) |
+| `--version` | Version |
 
-Коды возврата: `0` — успех, `1` — ошибка, `2` — ошибка аргументов, `130` — прерывание.
+Exit codes: `0` — success, `1` — error, `2` — invalid arguments, `130` — interrupted.
 
-## Как это работает
+## How it works
 
 ```mermaid
 flowchart TD
-    S["Источники: файлы и каталоги"] --> W["Один обход: список записей, размер, skipped"]
-    W --> G{"Dest внутри источника?"}
-    G -->|"да"| E["Ошибка, бэкап не запускается"]
-    G -->|"нет"| P["Запись в .part: ZIP/TAR по формату и exclude-фильтрам"]
-    P --> M["SHA-256 + manifest.json рядом с архивом"]
+    S["Sources: files and directories"] --> W["Single traversal: entries, size, skipped"]
+    W --> G{"Destination inside source?"}
+    G -->|"yes"| E["Error: backup does not start"]
+    G -->|"no"| P["Write .part: ZIP/TAR with format and exclusions"]
+    P --> M["SHA-256 + manifest.json alongside archive"]
     M --> V{"--verify?"}
-    V -->|"да"| RV["Перечитать архив и сверить с манифестом"]
-    V -->|"нет"| R["Атомарный rename .part в итоговый архив"]
+    V -->|"yes"| RV["Reread archive and compare against manifest"]
+    V -->|"no"| R["Atomically rename .part into final archive"]
     RV --> R
     R --> K{"--keep N?"}
-    K -->|"да"| PR["Удалить самые старые архивы и манифесты"]
-    K -->|"нет"| Done["Готово: архив + манифест, JSON для cron при --json"]
+    K -->|"yes"| PR["Delete oldest archives and manifests"]
+    K -->|"no"| Done["Done: archive + manifest; JSON for cron with --json"]
     PR --> Done
 ```
 
-1. Источники обходятся **один раз**; список записей и общий размер фиксируются до
-   создания архива.
-2. Проверяется, что каталог назначения не находится внутри источника (иначе бэкап
-   начал бы складывать архивы в себя).
-3. Архив пишется во временный файл `.name.part`.
-4. Считается SHA-256, формируется манифест.
-5. При `--verify` архив перечитывается и сверяется с манифестом.
-6. Временный файл атомарно переименовывается в итоговый, рядом появляется манифест.
-7. При `--keep` удаляются самые старые архивы и их манифесты.
+1. Sources are traversed **once**; the entry list and total size are captured before
+   archive creation.
+2. The destination is checked to ensure it is not inside a source directory
+   (otherwise the backup would start incorporating itself).
+3. The archive is written to a temporary `.name.part` file.
+4. The SHA-256 checksum is calculated and the manifest generated.
+5. With `--verify`, the archive is reread and checked against the manifest.
+6. The temporary file is atomically renamed to its final name, with the manifest alongside it.
+7. With `--keep`, the oldest archives and their manifests are deleted.
 
-Симлинки по умолчанию пропускаются (с записью в `skipped`), специальные файлы
-(сокеты, FIFO) — тоже. Это поведение можно изменить флагом `--follow-symlinks`.
+Symbolic links are skipped by default (recorded in `skipped`), as are special
+files (sockets, FIFOs). Use `--follow-symlinks` to change the link behavior.
 
-## Восстановление
+## Restoration
 
-Отдельной команды `restore` пока нет: архивы — обычные ZIP/TAR, поэтому
-восстановление выполняется любым архиватором. Рекомендуемый порядок:
+There is no separate `restore` command yet: archives are ordinary ZIP/TAR files,
+so any archive utility can restore them. Recommended procedure:
 
-1. Сверьте целостность архива с манифестом: SHA-256 из `<архив>.manifest.json`
-   должен совпадать с фактическим хешем файла
-   (`sha256sum архив` в Linux/macOS, `Get-FileHash` в PowerShell).
-2. Посмотрите содержимое перед распаковкой (`tar -tf` для tar-форматов,
-   `unzip -l` для ZIP) и распаковывайте только архивы, которым доверяете,
-   в отдельный каталог: каждый источник лежит в архиве под своим именем.
-3. Распакуйте: `tar -xf архив.tar.gz -C каталог-получатель` или `unzip архив.zip -d каталог-получатель`.
+1. Verify the archive against the manifest: the SHA-256 value in
+   `<archive>.manifest.json` must match the file's actual hash
+   (`sha256sum archive` on Linux/macOS, `Get-FileHash` in PowerShell).
+2. Inspect contents before extracting (`tar -tf` for tar formats,
+   `unzip -l` for ZIP). Only extract trusted archives into a separate directory;
+   each source is stored under its own name.
+3. Extract with `tar -xf archive.tar.gz -C target-directory` or
+   `unzip archive.zip -d target-directory`.
 
-### Ограничения и дорожная карта (не реализовано)
+### Limitations and roadmap (not implemented)
 
-- Команды `restore` с проверкой по манифесту и защитой от path-traversal,
-  а также `list`/`info` по манифестам в dest — запланированы, сейчас их нет.
-- Встроенного шифрования архивов нет; для шифрования «на месте» оборачивайте
-  готовый архив внешним инструментом (например, `age`) на уровне cron-сценария.
-- Бэкапы всегда полные (без инкрементов и дедупликации): предсказуемый размер
-  и простая ротация ценой места на dest.
+- A `restore` command with manifest verification and path traversal protection,
+  and `list`/`info` commands for manifests in the destination, are planned but
+  not currently available.
+- Archives have no built-in encryption. To encrypt at rest, wrap the completed
+  archive with an external tool (such as `age`) in the cron script.
+- Backups are always full (no incremental backups or deduplication):
+  predictable sizing and simple retention at the cost of destination storage.
 
-## Отличия от 1.x
+## Changes since 1.x
 
-- архивы каталогов теперь действительно содержат файлы (в 1.x ZIP содержал только
-  пустые записи каталогов);
-- папка назначения больше не может попасть внутрь архива;
-- появились CLI, dry-run, verify, манифесты, ротация и JSON;
-- атомарная запись вместо «пишем сразу в целевой файл»;
-- честный подсчёт размера (раньше для каталогов брался размер inode);
-- интерактивный режим сохранён.
+- Directory archives now contain their actual files (1.x ZIP archives contained
+  only empty directory entries);
+- the destination directory cannot be included in its own archive;
+- added CLI, dry-run, verification, manifests, retention and JSON output;
+- atomic writes instead of writing directly to the destination file;
+- accurate size calculations (previously the inode size was used for directories);
+- interactive mode is preserved.
 
-Формат архивов совместим с обычными ZIP/TAR — их можно открыть любым архиватором.
+Archives are compatible with standard ZIP/TAR and can be opened with any
+archive utility.
 
-## Разработка
+## Development
 
 ```bash
 pip install -e '.[dev]'
@@ -197,22 +200,22 @@ pytest
 ruff check src tests main.py
 ```
 
-В CI (Ubuntu) весь сьют зелёный. На Windows без привилегии на создание
-симлинков два symlink-теста падают ещё на setup с `WinError 1314` — это
-ограничение окружения, а не кода (остальные тесты проходят).
+The full suite passes in CI (Ubuntu). On Windows without symbolic link creation
+privileges, two symlink tests fail during setup with `WinError 1314`: this is
+an environment limitation, not a code failure (the remaining tests pass).
 
-Структура:
+Structure:
 
 ```
 src/quickbackup/
-├── archive.py      # обход источников и запись ZIP/TAR
-├── manifest.py     # манифест, SHA-256, проверка
-├── retention.py    # ротация архивов
-├── interactive.py  # интерактивный режим
-└── cli.py          # аргументы и основной сценарий
-tests/              # pytest: архивы, манифесты, ротация, CLI, визард
+├── archive.py      # traverse sources and write ZIP/TAR
+├── manifest.py     # manifest, SHA-256, verification
+├── retention.py    # archive retention
+├── interactive.py  # interactive mode
+└── cli.py          # arguments and main workflow
+tests/              # pytest: archives, manifests, retention, CLI, wizard
 ```
 
-## Лицензия
+## License
 
 [GPL-3.0](LICENSE).
