@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 230" role="img" aria-labelledby="title desc">
+  <title id="title">QuickBackup — immutable snapshots</title>
+  <desc id="desc">ASCII-style snapshot layers connected to a content-addressed store. Silver gray on graphite, burgundy connectors.</desc>
+  <rect x="1" y="1" width="918" height="228" rx="12" fill="#0d0e11" stroke="#44444a"/>
+  <path d="M28 45H891M28 193H891" stroke="#303138"/>
+  <g fill="#94949e" font-family="monospace" font-size="12" letter-spacing="2">
+    <text x="29" y="29">[ LOCAL STORAGE / 03 ]</text>
+    <text x="891" y="29" text-anchor="end">SHA-256 · SNAPSHOTS · RESTORE</text>
+    <text x="29" y="214">QUICKBACKUP</text><text x="891" y="214" text-anchor="end">READ / VERIFY / REPLAY</text>
+  </g>
+  <g font-family="monospace" font-size="16" xml:space="preserve">
+    <text x="43" y="77" fill="#7f8089">      +----------------+</text>
+    <text x="43" y="95" fill="#a1a2ac">      | snapshot t-2   |</text>
+    <text x="43" y="113" fill="#a1a2ac">   +----------------+--+</text>
+    <text x="43" y="131" fill="#d0d0d7">   | snapshot t-1   |</text>
+    <text x="43" y="149" fill="#d0d0d7">+----------------+--+</text>
+    <text x="43" y="167" fill="#f2f0f2">| snapshot t     |</text>
+    <text x="43" y="185" fill="#f2f0f2">+----------------+</text>
+    <path d="M280 85H320V114H360M245 122H320V114M210 159H320V114" fill="none" stroke="#a24055" stroke-width="1.5"/>
+    <text x="373" y="107" fill="#b6b5bd" font-size="12" letter-spacing="1">OBJECT GRAPH</text>
+    <text x="373" y="133" fill="#b44c61">+---+---+---+</text>
+    <text x="373" y="151" fill="#d9d9e0">| A | B | C |</text>
+    <text x="373" y="169" fill="#b44c61">+---+---+---+</text>
+  </g>
+  <text x="555" y="101" fill="#ededf0" font-family="monospace" font-weight="bold" font-size="30">QuickBackup</text>
+  <text x="556" y="128" fill="#a4a5ae" font-family="monospace" font-size="15">data, with a memory.</text>
+  <text x="556" y="157" fill="#be6073" font-family="monospace" font-size="12">IDENTITY = SHA-256(CONTENT)</text>
+</svg>

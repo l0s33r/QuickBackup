@@ -1,3 +1,3 @@
-"""QuickBackup — a small, predictable backup utility for files and directories."""
+"""QuickBackup: content-addressed local snapshots."""
 
-__version__ = "2.0.0"
+__version__ = "3.0.0"

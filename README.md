@@ -1,221 +1,221 @@
+<p align="center">
+  <img src="assets/quickbackup.svg" alt="QuickBackup: immutable snapshots and content-addressed storage" width="920">
+</p>
+
+<p align="center">
+  <a href="https://github.com/l0s33r/QuickBackup/actions/workflows/ci.yml"><img src="https://github.com/l0s33r/QuickBackup/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-808088?style=flat-square" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/runtime_dependencies-0-87364b?style=flat-square" alt="No runtime dependencies">
+  <img src="https://img.shields.io/badge/license-GPL--3.0-808088?style=flat-square" alt="GPL-3.0">
+</p>
+
 # QuickBackup
 
-[![CI](https://github.com/l0s33r/QuickBackup/actions/workflows/ci.yml/badge.svg)](https://github.com/l0s33r/QuickBackup/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![Version](https://img.shields.io/github/v/tag/l0s33r/QuickBackup?label=version&sort=semver)
-![License](https://img.shields.io/badge/license-GPL--3.0-green)
+**A local, content-addressed backup repository — not an archive wrapper.**
 
-A simple, predictable utility for backing up files and directories into
-ZIP or TAR archives. No dependencies or surprises: one command creates one
-archive and a checksum manifest.
+Capture immutable snapshots of files and directories, store identical file
+contents only once, validate each object by SHA-256, and restore any historical
+snapshot into a new directory. Built in Python with no runtime dependencies.
+
+| Capture | Inspect | Recover | Maintain |
+| :--- | :--- | :--- | :--- |
+| Named snapshot sets | List / inspect historical snapshots | Verify metadata and every object before restoring | Scoped retention / explicit garbage collection |
+
+## 01 / Quick start
+
+Python 3.10 or newer. This is an installable CLI; no external services, API keys
+or databases.
 
 ```
-quickbackup ~/Documents ~/Projects/api -d /mnt/backups --exclude '*.tmp' --keep 14
-```
-
-## Features
-
-- **Correct recursive backups** of directories, including empty folders;
-- ZIP, TAR, `tar.gz`, `tar.xz` (choose your compression);
-- **atomic writes**: archives are written to a temporary file and renamed only
-  when complete, so interruptions do not leave half-written archives;
-- a manifest, `<archive>.manifest.json`, containing the size, SHA-256 checksum,
-  file count, source size, and list of skipped objects;
-- `--verify` — reread the archive and compare against the manifest;
-- `--exclude` — glob exclusions (repeatable);
-- `--keep N` — keep only the N latest archives;
-- `--dry-run` — preview the plan without writing anything;
-- `--json` — machine-readable output for cron and monitoring;
-- interactive mode when started without arguments;
-- clear exit codes and graceful handling of `Ctrl+C`.
-
-## Installation
-
-Python 3.10+ is required.
-
-```bash
 git clone https://github.com/l0s33r/QuickBackup.git
 cd QuickBackup
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e .
+python -m pip install .
 ```
 
-Or run without installing:
+Pass the repository directory before the subcommand. For a real backup use a
+different storage device from the source.
 
 ```bash
-python main.py --help
-python -m quickbackup --help     # from the repository root
+quickbackup --repo ./vault init
+quickbackup --repo ./vault backup notes ./notes --exclude '*.tmp'
+quickbackup --repo ./vault list
+quickbackup --repo ./vault verify notes latest
+quickbackup --repo ./vault restore notes latest ./recovered
 ```
 
-## Usage
+The destination directory must not already exist; recovery never asks to
+overwrite existing files. The directory containing it must exist.
 
-### One directory
+A snapshot captures each source under its basename. For example, backup sources
+`notes/` and `config.toml` restore as `recovered/notes/` and
+`recovered/config.toml`. Empty directories are preserved.
+Set names are lowercase letters, digits, `_` and `-`.
 
-```bash
-quickbackup ~/Documents -d ~/Backups
-```
+## 02 / Content-addressed by design
 
-Result:
-
-```
-Backups/2026-10-23/12-05-31.zip
-Backups/2026-10-23/12-05-31.zip.manifest.json
-```
-
-### Multiple sources, exclusions and retention
-
-```bash
-quickbackup ~/work/site ~/work/api \
-  -d /mnt/backups \
-  --format tar.gz \
-  --exclude '*.log' --exclude 'node_modules' --exclude '.git' \
-  --comment nightly \
-  --keep 14 \
-  --verify
-```
-
-Each source appears in the archive under its own name: `site/...`, `api/...`.
-
-### Automation (cron)
-
-```cron
-0 3 * * * /usr/local/bin/quickbackup /srv/app -d /mnt/backups --format tar.gz \
-  --exclude '*.log' --keep 30 --verify --json >> /var/log/quickbackup.jsonl 2>&1
-```
-
-Example JSON:
-
-```json
-{"status":"ok","archive":"/mnt/backups/2026-10-23/03-00-01.tar.gz","format":"tar.gz",
- "files":1842,"source_bytes":73400320,"archive_bytes":18350080,"sha256":"…",
- "duration_seconds":2.413,"skipped":3,"pruned":["…"],"saved_percent":75.0}
-```
-
-### Interactive mode
-
-```bash
-quickbackup
-```
-
-Browse directories, select files and folders, remove items from the selection,
-and choose a format and comment. The workflow remains the same as in 1.x,
-but without recursive menus and with correct directory archives.
-
-## Options
-
-| Option | Description |
-| --- | --- |
-| `SOURCES...` | Files and directories to archive |
-| `-d, --dest DIR` | Archive destination (default `~/Backups`) |
-| `-f, --format FMT` | `zip` (default), `tar`, `tar.gz`, `tgz`, `tar.xz`, `txz` |
-| `-n, --name NAME` | Archive name without extension |
-| `-c, --comment TEXT` | Comment appended to the name |
-| `-x, --exclude GLOB` | Exclude paths (repeatable) |
-| `--follow-symlinks` | Follow symbolic links, with loop protection |
-| `--dry-run` | Show what would be archived |
-| `--verify` | Verify the archive after creation |
-| `--keep N` | Keep the N newest archives in `--dest` |
-| `--json` | Output the result as JSON |
-| `-q, --quiet` | Suppress stderr logging |
-| `--log FILE` | Log to a file (1 MB × 3 rotation) |
-| `--version` | Version |
-
-Exit codes: `0` — success, `1` — error, `2` — invalid arguments, `130` — interrupted.
-
-## How it works
+A SHA-256 digest identifies a file object independently of the file's path or
+snapshot. The next backup reads the current contents, reuses verified objects
+already present, and writes new objects only for new contents. Snapshot
+manifests are themselves content-addressed and include the named set, UTC
+timestamp, portable paths and object sizes.
 
 ```mermaid
-flowchart TD
-    S["Sources: files and directories"] --> W["Single traversal: entries, size, skipped"]
-    W --> G{"Destination inside source?"}
-    G -->|"yes"| E["Error: backup does not start"]
-    G -->|"no"| P["Write .part: ZIP/TAR with format and exclusions"]
-    P --> M["SHA-256 + manifest.json alongside archive"]
-    M --> V{"--verify?"}
-    V -->|"yes"| RV["Reread archive and compare against manifest"]
-    V -->|"no"| R["Atomically rename .part into final archive"]
-    RV --> R
-    R --> K{"--keep N?"}
-    K -->|"yes"| PR["Delete oldest archives and manifests"]
-    K -->|"no"| Done["Done: archive + manifest; JSON for cron with --json"]
-    PR --> Done
+flowchart LR
+  A["Sources"] --> B["Streaming SHA-256"]
+  B --> C{"Object exists?"}
+  C -->|"yes · verify"| D["Reuse"]
+  C -->|"no · flush + atomic rename"| E["Immutable object"]
+  D --> F["Canonical manifest"]
+  E --> F
+  F -->|"atomic publication"| G["Snapshot ID"]
+  G --> H["Verify + restore"]
 ```
 
-1. Sources are traversed **once**; the entry list and total size are captured before
-   archive creation.
-2. The destination is checked to ensure it is not inside a source directory
-   (otherwise the backup would start incorporating itself).
-3. The archive is written to a temporary `.name.part` file.
-4. The SHA-256 checksum is calculated and the manifest generated.
-5. With `--verify`, the archive is reread and checked against the manifest.
-6. The temporary file is atomically renamed to its final name, with the manifest alongside it.
-7. With `--keep`, the oldest archives and their manifests are deleted.
+```text
+vault/
+└── .quickbackup/
+    ├── format.json       repository format/version
+    ├── objects/
+    │   └── <sha256>      raw content, stored once
+    └── snapshots/
+        └── <sha256>.json canonical versioned manifest
+```
 
-Symbolic links are skipped by default (recorded in `skipped`), as are special
-files (sockets, FIFOs). Use `--follow-symlinks` to change the link behavior.
+A manifest is the commit point: objects are written first, the snapshot becomes
+visible last. Failed captures leave no published snapshot, though unreferenced
+objects can remain until garbage collection. No database is needed. The format
+is documented in [docs/FORMAT.md](docs/FORMAT.md).
 
-## Restoration
+## 03 / Commands
 
-There is no separate `restore` command yet: archives are ordinary ZIP/TAR files,
-so any archive utility can restore them. Recommended procedure:
+All commands accept `--repo PATH` and optional `--json` before the subcommand.
+JSON success and failure responses are intended for scripts. Exit status is
+0 for success, 1 for operation errors, 2 for invalid arguments, 130 on SIGINT.
 
-1. Verify the archive against the manifest: the SHA-256 value in
-   `<archive>.manifest.json` must match the file's actual hash
-   (`sha256sum archive` on Linux/macOS, `Get-FileHash` in PowerShell).
-2. Inspect contents before extracting (`tar -tf` for tar formats,
-   `unzip -l` for ZIP). Only extract trusted archives into a separate directory;
-   each source is stored under its own name.
-3. Extract with `tar -xf archive.tar.gz -C target-directory` or
-   `unzip archive.zip -d target-directory`.
+| Command | Purpose |
+| :--- | :--- |
+| `init` | Initialize a new repository namespace without taking over an existing one |
+| `backup SET SOURCES...` | Create one immutable snapshot, deduplicated by content |
+| `backup SET SOURCES... --dry-run` | Traverse sources and report planned logical size; no content or manifest writes |
+| `list [SET]` | Display snapshots, newest first |
+| `inspect SET REF` | Inspect a snapshot's paths, kinds, sizes and object IDs |
+| `verify SET REF` | Validate manifest identity, schema and referenced objects |
+| `restore SET REF DEST` | Restore directory/file contents into a **new** destination |
+| `restore SET REF DEST --dry-run` | Verify the selected snapshot and plan recovery |
+| `prune SET --keep N [--apply]` | Preview/apply removal of older manifests in exactly one set |
+| `gc [--apply]` | Preview/apply deletion of verified unreachable objects |
 
-### Limitations and roadmap (not implemented)
+`REF` is a complete snapshot ID, an unambiguous 8+ character hexadecimal prefix,
+or `latest` within the given set. Backups may repeat `--exclude GLOB` to exclude
+matching basenames or slash-separated relative snapshot paths.
 
-- A `restore` command with manifest verification and path traversal protection,
-  and `list`/`info` commands for manifests in the destination, are planned but
-  not currently available.
-- Archives have no built-in encryption. To encrypt at rest, wrap the completed
-  archive with an external tool (such as `age`) in the cron script.
-- Backups are always full (no incremental backups or deduplication):
-  predictable sizing and simple retention at the cost of destination storage.
-
-## Changes since 1.x
-
-- Directory archives now contain their actual files (1.x ZIP archives contained
-  only empty directory entries);
-- the destination directory cannot be included in its own archive;
-- added CLI, dry-run, verification, manifests, retention and JSON output;
-- atomic writes instead of writing directly to the destination file;
-- accurate size calculations (previously the inode size was used for directories);
-- interactive mode is preserved.
-
-Archives are compatible with standard ZIP/TAR and can be opened with any
-archive utility.
-
-## Development
+### Retention is intentionally two-stage
 
 ```bash
-pip install -e '.[dev]'
-pytest
-ruff check src tests main.py
+# Preview retention (does not delete anything).
+quickbackup --repo ./vault prune notes --keep 7
+
+# Apply only after reviewing the plan.
+quickbackup --repo ./vault prune notes --keep 7 --apply
+
+# Preview physical storage reclamation; then apply if desired.
+quickbackup --repo ./vault gc
+quickbackup --repo ./vault gc --apply
 ```
 
-The full suite passes in CI (Ubuntu). On Windows without symbolic link creation
-privileges, two symlink tests fail during setup with `WinError 1314`: this is
-an environment limitation, not a code failure (the remaining tests pass).
+Pruning validates retained snapshots before removing older manifests and never
+deletes outside its named set. Garbage collection reads all surviving manifests,
+validates **all** reachable objects, and checks candidate content hashes before
+removing them. Shared objects remain reachable across sets; unrelated files in
+the repository root are unaffected. Unknown filenames in the object store
+are not reclaimed. Pruning always keeps at least one snapshot.
 
-Structure:
+### Example: deduplication in practice
 
+The following is a real local capture of two files with equal 5-byte contents;
+the second capture reuses the same object. Snapshot IDs are content hashes of
+the actual manifests and therefore depend on timestamps. Use `--json` for machine-readable results.
+
+```text
+$ quickbackup --repo vault backup demo a.txt b.txt
+QUICKBACKUP / BACKUP
+  set              demo
+  files            2
+  logical_bytes    10
+  dry_run          False
+  snapshot         ca2b39fbbebb3f5d0f80344d1f8d0fefde8965875722fca00dcd1b4ea1538e09
+  new_objects      1
+  new_bytes        5
+
+$ quickbackup --repo vault backup demo a.txt b.txt
+QUICKBACKUP / BACKUP
+  set              demo
+  files            2
+  logical_bytes    10
+  dry_run          False
+  snapshot         26f4fbdb880b9e66db22494a39eee2cddcbe992c44a06f35b2de2e28f02dcbc6
+  new_objects      0
+  new_bytes        0
 ```
+
+## 04 / Failure model
+
+- Object and manifest writes use temporary files, flush, file `fsync` and atomic
+  rename; repository directories are synchronized on POSIX. Network filesystems
+  and hardware power-loss guarantees depend on their implementation.
+- A repository-wide exclusive lock serializes cooperating processes, including
+  reading snapshots during pruning/GC. A killed process may leave a lock and
+  `.pending-*` files. See [recovery guidance](docs/FORMAT.md#recovering-after-interruption).
+- Missing objects, corrupted content, malformed metadata, traversal paths,
+  case-colliding paths, unsafe Windows names and symlinks/junctions are rejected.
+- Restore verifies before any destination is created, verifies bytes again
+  during copying and cleans up paths it created on caught failures. A hard kill
+  may leave a partial destination: do not use it; restore again into a fresh path.
+- Files are checked for detectable changes while copying. This is not a
+  filesystem-level point-in-time snapshot; stop writers for coherent application
+  or database backups.
+- Content and metadata are not encrypted or authenticated against a malicious
+  actor who can rewrite the entire repository. Access controls must protect it.
+- This format restores contents and directories, not timestamps, ACLs,
+  ownership, executable bits, links or special files. It does not chunk large
+  files, compress objects, synchronize remotely or provide cloud redundancy.
+  Store a verified independent copy to protect against drive failure.
+
+The repository and source trees are assumed to be under the user's exclusive
+control. Do not back up untrusted live trees or restore into a directory whose
+parent is writable by an adversary.
+
+## 05 / Engineering & tests
+
+```text
 src/quickbackup/
-├── archive.py      # traverse sources and write ZIP/TAR
-├── manifest.py     # manifest, SHA-256, verification
-├── retention.py    # archive retention
-├── interactive.py  # interactive mode
-└── cli.py          # arguments and main workflow
-tests/              # pytest: archives, manifests, retention, CLI, wizard
+├── model.py         canonical schema and portable path invariants
+├── repository.py    streaming object I/O, locking and snapshot lifecycle
+└── cli.py           command parsing, human and JSON output
+
+tests/
+├── test_cli.py      subprocess-level workflow
+└── test_repository.py
 ```
 
-## License
+```bash
+python -m pip install -e ".[dev]"
+python -m ruff check src tests main.py
+python -m unittest discover -s tests -v
+```
 
-[GPL-3.0](LICENSE).
+CI checks Linux, Windows and macOS on Python 3.10 and 3.13. The tests cover
+backup/restore round trips, object reuse, corruption, unsafe paths, failed
+publication, source changes, lock handling, scoped retention and garbage
+collection. Platform-specific symlink/FIFO checks may be skipped where unavailable.
+
+## 06 / Migration from v2
+
+QuickBackup 3 is a clean format and CLI migration. Version 2 wrote independent
+ZIP/TAR archives and matching JSON checksum manifests; those are **not** modified,
+automatically imported, or deleted by version 3. Verify and extract trusted
+legacy archives using the v2 tag or standard archive tooling, then capture the
+extracted directories using the new repository. Existing backup roots can
+contain legacy archives alongside the managed `.quickbackup/` namespace.
+
+[Changelog](CHANGELOG.md) · [Repository format](docs/FORMAT.md) · [GPL-3.0](LICENSE)
