@@ -49,5 +49,35 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.cli("gc")["result"]["objects"], 0)
 
 
+    @unittest.skipIf(os.name == "nt", "Windows disallows colons in file names")
+    def test_excluded_nonportable_paths_do_not_abort_backup(self):
+        self.cli("init")
+        source = self.root / "source"
+        source.mkdir()
+        (source / "keep.txt").write_text("keep", encoding="utf-8")
+        (source / "transient:trace.log").write_text("log", encoding="utf-8")
+        excluded_dir = source / "cache:build"
+        excluded_dir.mkdir()
+        (excluded_dir / "temporary.txt").write_bytes(b"temporary")
+        patterns = ("--exclude", "*.log", "--exclude", "source/cache:build")
+
+        plan = self.cli("backup", "project", str(source), *patterns, "--dry-run")["result"]
+        self.assertEqual(plan["files"], 1)
+        self.assertEqual(self.cli("list")["result"], [])
+        snapshot = self.cli("backup", "project", str(source), *patterns)["result"]
+        self.assertEqual(snapshot["files"], 1)
+        self.assertEqual(self.cli("verify", "project", "latest")["result"]["files"], 1)
+        destination = self.root / "restored"
+        self.cli("restore", "project", "latest", str(destination))
+        self.assertEqual(
+            sorted(p.name for p in (destination / "source").iterdir()), ["keep.txt"]
+        )
+        for dry_run in ((), ("--dry-run",)):
+            failure = self.cli("backup", "invalid", str(source), *dry_run, code=1)
+            self.assertEqual(failure["status"], "error")
+            self.assertIn("Unsafe or non-portable snapshot path", str(failure))
+        self.assertEqual(self.cli("list", "invalid")["result"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

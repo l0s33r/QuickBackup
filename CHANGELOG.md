@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.1
+
+### Fixed
+- Apply exclusion globs before portable-path validation so excluded POSIX files and
+  directories with non-portable names no longer abort backups or dry-runs ([#2](https://github.com/l0s33r/QuickBackup/issues/2)).
+- Included unsafe names remain rejected; snapshot format and restore safeguards are unchanged.
+
 ## 3.0.0
 
 ### Changed

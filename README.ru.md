@@ -8,10 +8,10 @@ CLI для локального резервного копирования фа
 
 ## Быстрый старт
 
-Загрузите wheel и SHA256SUMS из [релиза 3.0.0](https://github.com/l0s33r/QuickBackup/releases/tag/v3.0.0), проверьте SHA-256 и установите:
+Загрузите wheel и SHA256SUMS из [релиза 3.0.1](https://github.com/l0s33r/QuickBackup/releases/tag/v3.0.1), проверьте SHA-256 и установите:
 
 ```sh
-python -m pip install https://github.com/l0s33r/QuickBackup/releases/download/v3.0.0/quickbackup-3.0.0-py3-none-any.whl
+python -m pip install https://github.com/l0s33r/QuickBackup/releases/download/v3.0.1/quickbackup-3.0.1-py3-none-any.whl
 quickbackup --version
 quickbackup --repo ./vault init
 quickbackup --repo ./vault backup notes ./notes --exclude '*.tmp'

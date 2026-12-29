@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/l0s33r/QuickBackup/actions/workflows/ci.yml"><img src="https://github.com/l0s33r/QuickBackup/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/l0s33r/QuickBackup/releases/tag/v3.0.0"><img src="https://img.shields.io/badge/release-v3.0.0-87364b?style=flat-square" alt="Release v3.0.0"></a>
+  <a href="https://github.com/l0s33r/QuickBackup/releases/tag/v3.0.1"><img src="https://img.shields.io/badge/release-v3.0.1-87364b?style=flat-square" alt="Release v3.0.1"></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-808088?style=flat-square" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/runtime_dependencies-0-87364b?style=flat-square" alt="No runtime dependencies">
   <img src="https://img.shields.io/badge/license-GPL--3.0-808088?style=flat-square" alt="GPL-3.0">
@@ -26,22 +26,22 @@ snapshot into a new directory. Built in Python with no runtime dependencies.
 
 ## 01 / Quick start
 
-Python 3.10 or newer. Install the published wheel from [GitHub Releases](https://github.com/l0s33r/QuickBackup/releases/tag/v3.0.0) (recommended in a Python virtual environment):
+Python 3.10 or newer. Install the published wheel from [GitHub Releases](https://github.com/l0s33r/QuickBackup/releases/tag/v3.0.1) (recommended in a Python virtual environment):
 
 ```shell
-python -m pip install https://github.com/l0s33r/QuickBackup/releases/download/v3.0.0/quickbackup-3.0.0-py3-none-any.whl
+python -m pip install https://github.com/l0s33r/QuickBackup/releases/download/v3.0.1/quickbackup-3.0.1-py3-none-any.whl
 quickbackup --version
 ```
 
 No runtime dependencies; the wheel does not require a compiler or a repository checkout.
 
-**Download and verify:** download the [wheel](https://github.com/l0s33r/QuickBackup/releases/download/v3.0.0/quickbackup-3.0.0-py3-none-any.whl), [source distribution](https://github.com/l0s33r/QuickBackup/releases/download/v3.0.0/quickbackup-3.0.0.tar.gz), and [SHA256SUMS](https://github.com/l0s33r/QuickBackup/releases/download/v3.0.0/SHA256SUMS) to one directory. Verify the files before installing:
+**Download and verify:** download the [wheel](https://github.com/l0s33r/QuickBackup/releases/download/v3.0.1/quickbackup-3.0.1-py3-none-any.whl), [source distribution](https://github.com/l0s33r/QuickBackup/releases/download/v3.0.1/quickbackup-3.0.1.tar.gz), and [SHA256SUMS](https://github.com/l0s33r/QuickBackup/releases/download/v3.0.1/SHA256SUMS) to one directory. Verify the files before installing:
 
 - Linux: `sha256sum -c SHA256SUMS`
 - macOS: `shasum -a 256 -c SHA256SUMS`
-- Windows PowerShell: `Get-FileHash .\quickbackup-3.0.0-py3-none-any.whl -Algorithm SHA256` and compare it with the corresponding line in `SHA256SUMS`.
+- Windows PowerShell: `Get-FileHash .\quickbackup-3.0.1-py3-none-any.whl -Algorithm SHA256` and compare it with the corresponding line in `SHA256SUMS`.
 
-Then run `python -m pip install ./quickbackup-3.0.0-py3-none-any.whl`. These are Python packages, not signed native executables. The checksums verify file contents against the published manifest; they are not a cryptographic publisher signature.
+Then run `python -m pip install ./quickbackup-3.0.1-py3-none-any.whl`. These are Python packages, not signed native executables. The checksums verify file contents against the published manifest; they are not a cryptographic publisher signature.
 
 For development from source instead:
 

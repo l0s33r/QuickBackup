@@ -217,12 +217,13 @@ class Repository:
         paths: set[Path] = set()
 
         def walk(path: Path, label: str) -> Iterator[tuple[str, Path, bool]]:
-            portable_path(label)
             if any(
                 fnmatch.fnmatchcase(label, glob) or fnmatch.fnmatchcase(path.name, glob)
                 for glob in excludes
             ):
                 return
+            # Only paths that enter the snapshot must be portable.
+            portable_path(label)
             key = portable_key(label)
             if key in keys:
                 raise BackupError(f"Duplicate or non-portable source name: {label}")
