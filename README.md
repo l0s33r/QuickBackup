@@ -1,3 +1,5 @@
+**English** · [Русский](README.ru.md)
+
 <p align="center">
   <img src="assets/quickbackup.svg" alt="QuickBackup: immutable snapshots and content-addressed storage" width="920">
 </p>
