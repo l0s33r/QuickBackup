@@ -80,6 +80,20 @@ class RepositoryTests(unittest.TestCase):
         self.assertFalse((out / "src" / "empty").exists())
         self.assertEqual((out / "notes.txt").read_text(), "world")
 
+    @unittest.skipUnless(os.name == "posix", "The fixture needs a colon in a filename")
+    def test_exclude_nonportable_name_before_validation(self):
+        (self.source / "build:debug.log").write_bytes(b"skip me")
+        with self.assertRaisesRegex(BackupError, "non-portable"):
+            self.backup()
+
+        plan = self.repo.backup("project", [self.source], excludes=["*.log"], dry_run=True)
+        self.assertEqual(plan["files"], 2)
+        self.repo.backup("project", [self.source], excludes=["src/*.log"])
+        out = self.root / "restore"
+        self.repo.restore("project", "latest", out)
+        self.assertFalse((out / "src" / "build:debug.log").exists())
+        self.assertEqual((out / "src" / "data").read_bytes(), (self.source / "data").read_bytes())
+
     def test_case_colliding_source_labels_fail_without_manifest(self):
         left = self.root / "left"
         right = self.root / "right"
