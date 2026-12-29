@@ -126,7 +126,9 @@ JSON success and failure responses are intended for scripts. Exit status is
 
 `REF` is a complete snapshot ID, an unambiguous 8+ character hexadecimal prefix,
 or `latest` within the given set. Backups may repeat `--exclude GLOB` to exclude
-matching basenames or slash-separated relative snapshot paths.
+matching basenames or slash-separated relative snapshot paths. For example,
+on Linux, `--exclude '*.log'` skips `build:debug.log` before QuickBackup checks
+whether its name is portable. Without the exclusion, the colon stops the backup.
 
 ### Retention is intentionally two-stage
 
