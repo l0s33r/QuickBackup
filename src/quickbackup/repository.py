@@ -322,6 +322,79 @@ class Repository:
             reverse=True,
         )
 
+    def _referenced(self, snapshots: Sequence[Snapshot]) -> dict[str, int]:
+        """Collect unique object identities and reject inconsistent lengths."""
+        reachable: dict[str, int] = {}
+        for snap in snapshots:
+            for entry in snap.entries:
+                if entry.sha256 is not None:
+                    previous = reachable.setdefault(entry.sha256, entry.size)
+                    if previous != entry.size:
+                        raise BackupError("Snapshot manifests disagree on object length.")
+        return reachable
+
+    def health(self) -> dict:
+        """Read and verify every snapshot and every managed file object, once."""
+        with self._locked():
+            snapshots = self._all()
+            reachable = self._referenced(snapshots)
+            for sha, size in reachable.items():
+                self._verify_object(sha, size)
+            unreferenced = []
+            unknown = []
+            pending = []
+            orphan_bytes = 0
+            for path in sorted(self.objects.iterdir()):
+                if path.name.startswith(".pending-"):
+                    pending.append(f"objects/{path.name}")
+                elif not HEX.fullmatch(path.name):
+                    unknown.append(f"objects/{path.name}")
+                elif path.name not in reachable:
+                    orphan_bytes += self._verify_object(path.name)
+                    unreferenced.append(path.name)
+            pending.extend(
+                f"snapshots/{path.name}"
+                for path in sorted(self.snapshots.iterdir())
+                if path.name.startswith(".pending-")
+            )
+            logical = sum(snap.bytes for snap in snapshots)
+            stored = sum(reachable.values())
+            return {
+                "snapshots": len(snapshots),
+                "sets": len({snap.name for snap in snapshots}),
+                "file_versions": sum(snap.files for snap in snapshots),
+                "logical_bytes": logical,
+                "referenced_objects": len(reachable),
+                "referenced_bytes": stored,
+                "deduplicated_bytes": logical - stored,
+                "unreferenced_objects": len(unreferenced),
+                "unreferenced_bytes": orphan_bytes,
+                "managed_object_bytes": stored + orphan_bytes,
+                "pending_paths": pending,
+                "unknown_paths": unknown,
+            }
+
+    def diff(self, name: str, before: str, after: str) -> dict:
+        """Compare metadata by path within one snapshot set, without reading content."""
+        with self._locked():
+            old = self._select(name, before)
+            new = self._select(name, after)
+            left = {entry.path: entry for entry in old.entries}
+            right = {entry.path: entry for entry in new.entries}
+            added = sorted(right.keys() - left.keys())
+            removed = sorted(left.keys() - right.keys())
+            changed = sorted(path for path in left.keys() & right.keys() if left[path] != right[path])
+            return {
+                "set": name,
+                "before": old.id,
+                "after": new.id,
+                "added": added,
+                "removed": removed,
+                "changed": changed,
+                "unchanged": len(left.keys() & right.keys()) - len(changed),
+                "logical_bytes_delta": new.bytes - old.bytes,
+            }
+
     def _select(self, name: str, ref: str) -> Snapshot:
         validate_set(name)
         candidates = [snap for snap in self._all() if snap.name == name]
@@ -423,6 +496,9 @@ class Repository:
                             self._verify_object(entry.sha256, entry.size, handle)
                             handle.flush()
                             os.fsync(handle.fileno())
+                for entry in reversed(snap.entries):
+                    if entry.kind == "dir":
+                        _sync_directory(target.joinpath(*portable_path(entry.path)))
                 _sync_directory(target)
                 _sync_directory(target.parent)
             except BaseException:
@@ -467,14 +543,8 @@ class Repository:
 
     def gc(self, *, apply: bool = False) -> dict:
         with self._locked():
-            reachable: dict[str, int] = {}
             # Read/verify every manifest and referenced object before deleting any.
-            for snap in self._all():
-                for entry in snap.entries:
-                    if entry.sha256 is not None:
-                        previous = reachable.setdefault(entry.sha256, entry.size)
-                        if previous != entry.size:
-                            raise BackupError("Snapshot manifests disagree on object length.")
+            reachable = self._referenced(self._all())
             for sha256, size in reachable.items():
                 self._verify_object(sha256, size)
             removable: list[Path] = []

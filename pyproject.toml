@@ -4,17 +4,24 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quickbackup"
-version = "3.0.1"
+version = "3.1.0"
 description = "Content-addressed local snapshots with verified restoration"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 authors = [{ name = "los33r" }]
+keywords = ["backup", "snapshot", "deduplication", "restore", "command-line"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Operating System :: OS Independent",
 ]
+
+[project.urls]
+Homepage = "https://github.com/l0s33r/QuickBackup"
+Documentation = "https://github.com/l0s33r/QuickBackup#readme"
+Changelog = "https://github.com/l0s33r/QuickBackup/blob/main/CHANGELOG.md"
+Issues = "https://github.com/l0s33r/QuickBackup/issues"
 
 [project.optional-dependencies]
 dev = ["ruff>=0.6"]

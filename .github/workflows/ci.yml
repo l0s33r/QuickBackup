@@ -29,4 +29,6 @@ jobs:
       - name: Test
         run: python -m unittest discover -s tests -v
       - name: Installed CLI smoke test
-        run: quickbackup --version
+        run: |
+          quickbackup --version
+          quickbackup demo

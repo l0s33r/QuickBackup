@@ -62,6 +62,64 @@ class RepositoryTests(unittest.TestCase):
         self.repo.restore("project", "latest", new)
         self.assertEqual((new / "src" / "data").read_bytes(), b"new")
 
+    def test_health_verifies_all_snapshots_and_reports_storage(self):
+        self.backup()
+        self.backup("other")
+        orphan = self.repo.objects / digest(b"orphan")
+        orphan.write_bytes(b"orphan")
+        (self.repo.objects / "unrelated.txt").write_bytes(b"keep")
+        (self.repo.objects / ".pending-object").write_bytes(b"partial")
+        (self.repo.snapshots / ".pending-snapshot").write_bytes(b"partial")
+        stats = self.repo.health()
+        self.assertEqual(stats["snapshots"], 2)
+        self.assertEqual(stats["sets"], 2)
+        self.assertEqual(stats["file_versions"], 4)
+        self.assertEqual(stats["logical_bytes"], 28)
+        self.assertEqual(stats["referenced_bytes"], 7)
+        self.assertEqual(stats["deduplicated_bytes"], 21)
+        self.assertEqual(stats["referenced_objects"], 1)
+        self.assertEqual(stats["unreferenced_objects"], 1)
+        self.assertEqual(stats["unreferenced_bytes"], 6)
+        self.assertEqual(stats["managed_object_bytes"], 13)
+        self.assertEqual(stats["unknown_paths"], ["objects/unrelated.txt"])
+        self.assertEqual(stats["pending_paths"], [
+            "objects/.pending-object", "snapshots/.pending-snapshot"
+        ])
+        self.assertTrue(orphan.exists())
+        orphan.write_bytes(b"damaged")
+        with self.assertRaisesRegex(BackupError, "Integrity"):
+            self.repo.health()
+
+    def test_health_validates_every_set_and_missing_objects(self):
+        self.backup()
+        (self.source / "data").write_bytes(b"second set unique")
+        self.backup("other")
+        (self.repo.objects / digest(b"second set unique")).unlink()
+        with self.assertRaisesRegex(BackupError, "Missing object"):
+            self.repo.health()
+
+    def test_health_empty_repository(self):
+        stats = self.repo.health()
+        self.assertEqual(stats["snapshots"], 0)
+        self.assertEqual(stats["logical_bytes"], 0)
+        self.assertEqual(stats["deduplicated_bytes"], 0)
+
+    def test_diff_reports_add_remove_change_and_unchanged(self):
+        first = self.backup()
+        (self.source / "duplicate").unlink()
+        (self.source / "data").write_bytes(b"new")
+        (self.source / "added").write_bytes(b"a")
+        second = self.backup()
+        result = self.repo.diff("project", first["snapshot"][:12], "latest")
+        self.assertEqual(result["before"], first["snapshot"])
+        self.assertEqual(result["after"], second["snapshot"])
+        self.assertEqual(result["added"], ["src/added"])
+        self.assertEqual(result["removed"], ["src/duplicate"])
+        self.assertEqual(result["changed"], ["src/data"])
+        self.assertEqual(result["unchanged"], 2)
+        self.assertEqual(result["logical_bytes_delta"], -10)
+        self.assertEqual(self.repo.diff("project", "latest", "latest")["changed"], [])
+
     def test_dry_run_does_not_publish(self):
         value = self.repo.backup("project", [self.source], dry_run=True)
         self.assertTrue(value["dry_run"])

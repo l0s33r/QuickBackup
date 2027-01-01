@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -17,11 +18,17 @@ def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
         prog="quickbackup", description="Content-addressed local backup snapshots."
     )
-    root.add_argument("--repo", type=Path, required=True, help="Repository directory")
+    root.add_argument("--repo", type=Path, help="Repository directory (required except for demo)")
     root.add_argument("--json", action="store_true", help="Machine-readable output")
     root.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = root.add_subparsers(dest="command", required=True)
     sub.add_parser("init", help="Initialize a new managed repository")
+    sub.add_parser("health", help="Verify the entire repository and report storage statistics")
+    sub.add_parser("demo", help="Run a self-contained backup and restore demo in a temporary directory")
+    diff = sub.add_parser("diff", help="Compare two snapshot manifests")
+    diff.add_argument("name", help="Snapshot set")
+    diff.add_argument("before", help="Earlier snapshot ID or unique prefix")
+    diff.add_argument("after", help="Later snapshot ID or unique prefix, or latest")
     backup = sub.add_parser("backup", help="Create a named immutable snapshot")
     backup.add_argument("name", help="Snapshot set")
     backup.add_argument("sources", nargs="+", type=Path)
@@ -50,8 +57,14 @@ def parser() -> argparse.ArgumentParser:
 
 
 def execute(args: argparse.Namespace):
-    repo = Repository(args.repo)
     cmd = args.command
+    if cmd == "demo":
+        return demo()
+    repo = Repository(args.repo)
+    if cmd == "health":
+        return repo.health()
+    if cmd == "diff":
+        return repo.diff(args.name, args.before, args.after)
     if cmd == "init":
         repo.initialize()
         return {"repository": str(repo.root), "initialized": True}
@@ -70,6 +83,37 @@ def execute(args: argparse.Namespace):
     if cmd == "gc":
         return repo.gc(apply=args.apply)
     raise BackupError(f"Unknown command: {cmd}")
+
+
+def demo() -> dict:
+    """Operate only on newly created synthetic files; discard them after verification."""
+    with tempfile.TemporaryDirectory(prefix="quickbackup-demo-") as temporary:
+        root = Path(temporary)
+        source = root / "notes"
+        source.mkdir()
+        payload = b"first version\n"
+        (source / "journal.txt").write_bytes(payload)
+        (source / "copy.txt").write_bytes(payload)
+        repo = Repository(root / "vault")
+        repo.initialize()
+        first = repo.backup("demo", [source])
+        (source / "journal.txt").write_bytes(b"second version\n")
+        second = repo.backup("demo", [source])
+        diff = repo.diff("demo", first["snapshot"], second["snapshot"])
+        health = repo.health()
+        restored = root / "recovered"
+        repo.restore("demo", first["snapshot"], restored)
+        if (restored / "notes" / "journal.txt").read_bytes() != payload:
+            raise BackupError("Demo restore verification failed.")
+        return {
+            "first_snapshot": first["snapshot"],
+            "second_snapshot": second["snapshot"],
+            "first_new_objects": first["new_objects"],
+            "second_new_objects": second["new_objects"],
+            "changed_paths": diff["changed"],
+            "deduplicated_bytes": health["deduplicated_bytes"],
+            "restored_original_bytes": True,
+        }
 
 
 def print_result(command: str, result) -> None:
@@ -98,7 +142,12 @@ def print_result(command: str, result) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = parser().parse_args(argv)
+    root = parser()
+    args = root.parse_args(argv)
+    if args.command != "demo" and args.repo is None:
+        root.error("--repo PATH is required for this command")
+    if args.command == "demo" and args.repo is not None:
+        root.error("demo always uses an isolated temporary repository; omit --repo")
     try:
         result = execute(args)
         if args.json:

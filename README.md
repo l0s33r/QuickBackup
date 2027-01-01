@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/l0s33r/QuickBackup/actions/workflows/ci.yml"><img src="https://github.com/l0s33r/QuickBackup/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/l0s33r/QuickBackup/releases/tag/v3.0.1"><img src="https://img.shields.io/badge/release-v3.0.1-87364b?style=flat-square" alt="Release v3.0.1"></a>
+  <a href="https://github.com/l0s33r/QuickBackup/releases/latest"><img src="https://img.shields.io/github/v/release/l0s33r/QuickBackup?color=87364b&amp;style=flat-square" alt="Latest published release"></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-808088?style=flat-square" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/runtime_dependencies-0-87364b?style=flat-square" alt="No runtime dependencies">
   <img src="https://img.shields.io/badge/license-GPL--3.0-808088?style=flat-square" alt="GPL-3.0">
@@ -26,30 +26,34 @@ snapshot into a new directory. Built in Python with no runtime dependencies.
 
 ## 01 / Quick start
 
-Python 3.10 or newer. Install the published wheel from [GitHub Releases](https://github.com/l0s33r/QuickBackup/releases/tag/v3.0.1) (recommended in a Python virtual environment):
+Python 3.10 or newer. With [pipx](https://pipx.pypa.io/) and Git installed, install the current source in an isolated CLI environment:
 
-```shell
-python -m pip install https://github.com/l0s33r/QuickBackup/releases/download/v3.0.1/quickbackup-3.0.1-py3-none-any.whl
+```sh
+pipx install git+https://github.com/l0s33r/QuickBackup.git@main
+```
+
+For a stable, independently tested package, visit [GitHub Releases](https://github.com/l0s33r/QuickBackup/releases). Download the wheel and its `SHA256SUMS`, verify the hash, and install the downloaded wheel using `pipx install ./quickbackup-VERSION-py3-none-any.whl`. Use the actual filename from the release. The current source version may be newer than the published release; do not install an unlisted release asset.
+
+- Linux: `sha256sum -c SHA256SUMS` (with the matching wheel and source distribution in the same directory).
+- macOS: `shasum -a 256 -c SHA256SUMS` (same files).
+- Windows PowerShell: `Get-FileHash .\quickbackup-VERSION-py3-none-any.whl -Algorithm SHA256`; compare with its line in `SHA256SUMS`.
+
+The wheel has no runtime dependencies, compiler or repository checkout requirement. The hashes check contents against the manifest, not a cryptographic publisher signature. Uninstall isolated installations with `pipx uninstall quickbackup`.
+
+Without pipx, in an existing Python virtual environment:
+
+```sh
+python -m pip install git+https://github.com/l0s33r/QuickBackup.git@main
+```
+
+### Try it safely
+
+```sh
 quickbackup --version
+quickbackup demo
 ```
 
-No runtime dependencies; the wheel does not require a compiler or a repository checkout.
-
-**Download and verify:** download the [wheel](https://github.com/l0s33r/QuickBackup/releases/download/v3.0.1/quickbackup-3.0.1-py3-none-any.whl), [source distribution](https://github.com/l0s33r/QuickBackup/releases/download/v3.0.1/quickbackup-3.0.1.tar.gz), and [SHA256SUMS](https://github.com/l0s33r/QuickBackup/releases/download/v3.0.1/SHA256SUMS) to one directory. Verify the files before installing:
-
-- Linux: `sha256sum -c SHA256SUMS`
-- macOS: `shasum -a 256 -c SHA256SUMS`
-- Windows PowerShell: `Get-FileHash .\quickbackup-3.0.1-py3-none-any.whl -Algorithm SHA256` and compare it with the corresponding line in `SHA256SUMS`.
-
-Then run `python -m pip install ./quickbackup-3.0.1-py3-none-any.whl`. These are Python packages, not signed native executables. The checksums verify file contents against the published manifest; they are not a cryptographic publisher signature.
-
-For development from source instead:
-
-```shell
-git clone https://github.com/l0s33r/QuickBackup.git
-cd QuickBackup
-python -m pip install .
-```
+The demo is an executable end-to-end trial: it creates two synthetic files in a fresh temporary directory, captures two versions, compares paths, checks all stored objects, restores the original and verifies its actual bytes. It never reads personal files and removes temporary data on exit. Use `quickbackup --json demo` for structured results. No `--repo` is required or accepted for this demo.
 
 Pass the repository directory before the subcommand. For a real backup use a
 different storage device from the source.
@@ -107,7 +111,7 @@ is documented in [docs/FORMAT.md](docs/FORMAT.md).
 
 ## 03 / Commands
 
-All commands accept `--repo PATH` and optional `--json` before the subcommand.
+Repository commands require `--repo PATH`; all commands accept optional `--json` before the subcommand. The self-contained `demo` command never accepts `--repo`.
 JSON success and failure responses are intended for scripts. Exit status is
 0 for success, 1 for operation errors, 2 for invalid arguments, 130 on SIGINT.
 
@@ -119,6 +123,9 @@ JSON success and failure responses are intended for scripts. Exit status is
 | `list [SET]` | Display snapshots, newest first |
 | `inspect SET REF` | Inspect a snapshot's paths, kinds, sizes and object IDs |
 | `verify SET REF` | Validate manifest identity, schema and referenced objects |
+| `health` | Verify all manifests/referenced and unreferenced managed objects; report repository-wide storage statistics |
+| `diff SET BEFORE AFTER` | Compare snapshot manifests: added, removed and changed paths; no object data is read |
+| `demo` | Exercise a synthetic backup, compare, verify and restore in a disposable temporary directory |
 | `restore SET REF DEST` | Restore directory/file contents into a **new** destination |
 | `restore SET REF DEST --dry-run` | Verify the selected snapshot and plan recovery |
 | `prune SET --keep N [--apply]` | Preview/apply removal of older manifests in exactly one set |
@@ -127,6 +134,17 @@ JSON success and failure responses are intended for scripts. Exit status is
 `REF` is a complete snapshot ID, an unambiguous 8+ character hexadecimal prefix,
 or `latest` within the given set. Backups may repeat `--exclude GLOB` to exclude
 matching basenames or slash-separated relative snapshot paths.
+
+### Check the whole vault and compare versions
+
+```sh
+quickbackup --repo ./vault health
+quickbackup --repo ./vault diff notes ID_FROM_LIST latest
+```
+
+`health` verifies every managed object once, including orphaned objects, and fails if a manifest or object is missing/corrupt. It reports total logical file-version bytes, deduplicated bytes, unique referenced storage and verified unreferenced storage. Pending and unknown paths are explicitly listed but never modified; they are not included in managed-object byte totals. It is a full content scan, not a cheap metadata-only statistic. Use the health report as a preflight before independent replication or storage maintenance, not as a replacement for a recovery drill.
+
+`diff` compares manifest entries by path, content digest, size and kind. A rename is represented as removal and addition. It is fast metadata only, so follow with `verify` or `health` before recovery.
 
 ### Retention is intentionally two-stage
 
@@ -223,7 +241,7 @@ python -m ruff check src tests main.py
 python -m unittest discover -s tests -v
 ```
 
-CI checks Linux, Windows and macOS on Python 3.10 and 3.13. The tests cover
+CI checks Linux, Windows and macOS on Python 3.10 and 3.13. Release packages are separately clean-installed and tested on all three OS families; release publication is withheld unless the matrix succeeds. The tests cover
 backup/restore round trips, object reuse, corruption, unsafe paths, failed
 publication, source changes, lock handling, scoped retention and garbage
 collection. Platform-specific symlink/FIFO checks may be skipped where unavailable.

@@ -49,6 +49,34 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.cli("gc")["result"]["objects"], 0)
 
 
+    def test_health_and_diff_cli(self):
+        self.cli("init")
+        first = self.cli("backup", "notes", str(self.src))["result"]
+        self.src.write_bytes(b"changed!")
+        self.cli("backup", "notes", str(self.src))
+        stats = self.cli("health")["result"]
+        self.assertEqual(stats["snapshots"], 2)
+        self.assertEqual(stats["referenced_objects"], 2)
+        self.assertEqual(
+            self.cli("diff", "notes", first["snapshot"], "latest")["result"]["changed"],
+            ["notes.txt"],
+        )
+
+    def test_demo_is_isolated_and_requires_no_repository(self):
+        cmd = [sys.executable, "-m", "quickbackup"]
+        result = subprocess.run(
+            [*cmd, "--json", "demo"], cwd=self.root, text=True,
+            capture_output=True, env=self.env, check=True,
+        )
+        self.assertTrue(json.loads(result.stdout)["result"]["restored_original_bytes"])
+        self.assertEqual(sorted(p.name for p in self.root.iterdir()), ["notes.txt"])
+        invalid = subprocess.run(
+            [*cmd, "--repo", str(self.repo), "demo"], cwd=self.root, text=True,
+            capture_output=True, env=self.env, check=False,
+        )
+        self.assertEqual(invalid.returncode, 2)
+        self.assertFalse(self.repo.exists())
+
     @unittest.skipIf(os.name == "nt", "Windows disallows colons in file names")
     def test_excluded_nonportable_paths_do_not_abort_backup(self):
         self.cli("init")

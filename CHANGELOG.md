@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.1.0
+
+### Added
+- Full repository `health` verification and deduplication/storage statistics.
+- Snapshot `diff` with added, removed and changed paths and size delta.
+- Self-contained `demo` command tests synthetic capture, comparison, verification and recovery.
+- Isolated pipx installation from project source, with published wheels documented separately.
+
+### Improved
+- Synchronize nested restore directories on POSIX before reporting successful recovery.
+- Release and CI smoke tests exercise the installed CLI rather than only importing it.
+- Existing v3 manifests and repositories remain compatible; storage format is unchanged.
+
 ## 3.0.1
 
 ### Fixed

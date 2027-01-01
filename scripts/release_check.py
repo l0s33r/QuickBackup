@@ -150,6 +150,9 @@ def verify_install(artifact: Path, version: str) -> None:
         run(prefix + ["init"], workspace, env)
         run(prefix + ["backup", "release-test", str(source)], workspace, env)
         run(prefix + ["verify", "release-test", "latest"], workspace, env)
+        run(prefix + ["health"], workspace, env)
+        run(prefix + ["diff", "release-test", "latest", "latest"], workspace, env)
+        run([str(cli), "demo"], workspace, env)
         run(prefix + ["restore", "release-test", "latest", str(recovered)], workspace, env)
         for name in ("sample.bin", "duplicate.bin"):
             if (recovered / "source" / name).read_bytes() != payload:

@@ -8,14 +8,25 @@ CLI для локального резервного копирования фа
 
 ## Быстрый старт
 
-Загрузите wheel и SHA256SUMS из [релиза 3.0.1](https://github.com/l0s33r/QuickBackup/releases/tag/v3.0.1), проверьте SHA-256 и установите:
+Python 3.10+, Git и [pipx](https://pipx.pypa.io/). Установка текущей версии изолированно одной командой:
 
 ```sh
-python -m pip install https://github.com/l0s33r/QuickBackup/releases/download/v3.0.1/quickbackup-3.0.1-py3-none-any.whl
+pipx install git+https://github.com/l0s33r/QuickBackup.git@main
 quickbackup --version
+quickbackup demo
+```
+
+`demo` создаёт два тестовых файла во временной папке, делает два снимка, сравнивает версии, проверяет хранилище и восстанавливает исходные байты. Личные файлы не читаются; временные данные удаляются. Для удаления программы: `pipx uninstall quickbackup`.
+
+Стабильный опубликованный wheel можно скачать из [GitHub Releases](https://github.com/l0s33r/QuickBackup/releases), проверить по SHA256SUMS и установить через `pipx install ./quickbackup-VERSION-py3-none-any.whl` (подставьте фактическое имя файла). Текущая исходная версия может быть новее последнего опубликованного релиза. Без pipx — в виртуальном окружении Python: `python -m pip install git+https://github.com/l0s33r/QuickBackup.git@main`.
+
+Для реальных файлов:
+
+```sh
 quickbackup --repo ./vault init
 quickbackup --repo ./vault backup notes ./notes --exclude '*.tmp'
 quickbackup --repo ./vault list
+quickbackup --repo ./vault health
 quickbackup --repo ./vault verify notes latest
 quickbackup --repo ./vault restore notes latest ./recovered
 ```
@@ -42,11 +53,16 @@ vault/.quickbackup/
 | list [SET] | Список снимков |
 | inspect SET REF | Пути/типы/размеры/объекты |
 | verify SET REF | Проверить манифест и объекты |
+| health | Проверить все снимки и объекты хранилища, посчитать дедупликацию |
+| diff SET BEFORE AFTER | Сравнить метаданные двух снимков |
+| demo | Безопасная демонстрация на временных тестовых файлах |
 | restore SET REF DEST | Восстановить в новый каталог |
 | prune SET --keep N | Предпросмотр очистки старых снимков |
 | gc | Предпросмотр удаления недостижимых объектов |
 
 `REF` — полный ID, однозначный префикс от 8 символов или `latest`. Реальное удаление при `prune` и `gc` только с явным `--apply` после просмотра. Объекты, используемые другими снимками, сохраняются. Поддерживается `--json`.
+
+`health` полностью читает и проверяет управляемые объекты, в том числе неиспользуемые; выводит логический объём, физический объём объектов без учёта метаданных и выигрыш от дедупликации. Неизвестные и незавершённые файлы выводятся отдельно и не удаляются. `diff` показывает добавленные, удалённые и изменённые пути; переименование отображается как удаление и добавление. Проверка содержимого не выполняется сравнением метаданных — для этого используйте `verify` или `health`.
 
 ## Безопасность и тестирование
 
